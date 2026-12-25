@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Road trip map</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'none'; base-uri 'none'">
+<style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:light-dark(#fff,#12181a);color:light-dark(#14181a,#eef1ec);font:16px/1.5 "Libre Franklin",Helvetica,Arial,sans-serif}
+form{width:min(340px,calc(100vw - 40px))}h1{font-size:30px;line-height:1.1;margin:0 0 20px;letter-spacing:-.02em}label{display:block;font-weight:600;margin-bottom:6px}input[type=password]{box-sizing:border-box;width:100%;min-height:48px;padding:0 12px;font:inherit;border:1px solid light-dark(#9aa3a0,#4a5659);border-radius:4px;background:transparent;color:inherit}
+.k{display:flex;align-items:center;gap:8px;font-weight:400;margin:14px 0;min-height:24px}.k input{width:18px;height:18px;margin:0}button{width:100%;min-height:48px;border:0;border-radius:4px;background:light-dark(#d4311c,#ff6b47);color:light-dark(#fff,#1a0d08);font:inherit;font-weight:800;cursor:pointer}button:disabled{opacity:.6}#e{min-height:24px;margin:10px 0 0;color:light-dark(#b3200d,#ff9b82)}</style></head>
+<body><form id="f"><h1>Road trip map</h1><label for="p">Password</label><input id="p" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" autofocus>
+<label class="k"><input id="r" type="checkbox"> Remember on this device</label><button id="b">Open</button><p id="e" role="alert"></p></form>
+<script>(()=>{
+const SALT='650f1f2369c85ee74d7cc5e14a10193c',ITER=1000000,$=i=>document.getElementById(i),E=new TextEncoder,un=h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16)),C=crypto.subtle;let K;
+async function derive(p){const m=await C.importKey('raw',E.encode(p.trim().normalize('NFKC')),'PBKDF2',false,['deriveBits']),b=await C.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:un(SALT),iterations:ITER},m,512);
+  return{a:await C.importKey('raw',b.slice(0,32),'AES-GCM',false,['decrypt']),h:await C.importKey('raw',b.slice(32),{name:'HMAC',hash:'SHA-256'},false,['sign'])}}
+async function open_(n){const id=[...new Uint8Array(await C.sign('HMAC',K.h,E.encode('name:'+n)))].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join(''),r=await fetch('d/'+id,{cache:n==='bundle'?'no-cache':'default'});if(!r.ok)throw Error(r.status===404?'key':'net');
+  const d=await r.arrayBuffer();try{return await C.decrypt({name:'AES-GCM',iv:d.slice(0,12),additionalData:E.encode(n)},K.a,d.slice(12))}catch{throw Error('key')}}
+const db=f=>new Promise(ok=>{let q;try{q=indexedDB.open('map',1)}catch{return ok()}q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onerror=()=>ok();q.onsuccess=()=>{try{const t=q.result.transaction('k','readwrite').objectStore('k'),r=f(t);r.onsuccess=()=>ok(r.result);r.onerror=()=>ok()}catch{ok()}}});
+async function start(){const z=await open_('bundle'),B=JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text()),U=new Map;
+  const url=n=>{if(!U.has(n))U.set(n,open_(n).then(b=>URL.createObjectURL(new Blob([b],{type:n.endsWith('.jpg')?'image/jpeg':'image/webp'}))).catch(e=>{U.delete(n);throw e}));return U.get(n)};
+  window.VAULT={json:n=>JSON.parse(B.data[n]),url};
+  document.open();document.write(B.html);document.close();
+  const io=new IntersectionObserver(a=>a.forEach(x=>{if(!x.isIntersecting)return;const m=x.target;io.unobserve(m);url('ph/'+m.dataset.ph+'.webp').then(u=>m.src=u,()=>{})}),{rootMargin:'500px'}),scan=n=>{if(n.nodeType!==1)return;if(n.matches('img[data-ph]'))io.observe(n);n.querySelectorAll('img[data-ph]').forEach(m=>io.observe(m))};
+  scan(document.documentElement);new MutationObserver(a=>a.forEach(m=>m.addedNodes.forEach(scan))).observe(document.documentElement,{childList:true,subtree:true})}
+async function go(p,keep){$('b').disabled=true;$('b').textContent='Opening';$('e').textContent='';try{K=await derive(p);if(keep)await db(s=>s.put(K,SALT));await start()}catch(e){if(keep)await db(s=>s.delete(SALT));$('e').textContent=e.message==='key'?'That password is not right.':'Something went wrong loading the map. Check the connection and try again.';$('b').disabled=false;$('b').textContent='Open';$('p').select()}}
+$('f').onsubmit=e=>{e.preventDefault();if($('p').value.trim())go($('p').value,$('r').checked)};
+(async()=>{const m=location.hash.match(/^#key=(.+)$/);if(m){history.replaceState(null,'',location.pathname);return go(decodeURIComponent(m[1]),false)}
+  const k=await db(s=>s.get(SALT));if(k){K=k;try{await start()}catch(e){K=null;if(e.message==='key')await db(s=>s.delete(SALT))}}})()
+})()</script></body></html>
